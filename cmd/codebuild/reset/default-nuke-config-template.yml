@@ -10,6 +10,23 @@ regions:
 account-blacklist:
   - "{{ .ParentAccountID}}" # Arbitrary production account id
 
+#settings:
+#  EC2Image:
+#    IncludeDisabled: true
+#    IncludeDeprecated: true
+#    DisableDeregistrationProtection: true
+#  EC2Instance:
+#    DisableStopProtection: true
+#    DisableDeletionProtection: true
+#  RDSInstance:
+#    DisableDeletionProtection: true
+#  CloudFormationStack:
+#    DisableDeletionProtection: true
+#  DynamoDBTable:
+#    DisableDeletionProtection: true
+#  QuickSightSubscription:
+#    DisableTerminationProtection: true
+
 resource-types:
   excludes:
     - S3Object # Excluded because S3 bucket removal handles removing all S3Objects
@@ -98,6 +115,7 @@ accounts:
         - type: "regex"
           property: PolicyName
           value: "^bluepi.*"   
+
 
 
 presets:
@@ -400,3 +418,20 @@ presets:
       EC2InternetGatewayAttachment:
         - property: DefaultVPC
           value: "true"
+      # The default VPC is kept, so its main route table can never be deleted
+      # (DependencyViolation) and would fail every reset.
+      EC2RouteTable:
+        - property: DefaultVPC
+          value: "true"
+      # AWS-managed ElastiCache IAM-auth defaults, created per region.
+      # Their IDs contain a dot, so DeleteUser/DeleteUserGroup reject them
+      # (InvalidParameterValue 400) and aws-nuke can never remove them.
+      ElasticacheUser:
+        - "default.iam-user"
+      ElasticacheUserGroup:
+        - "default.iam-user-group"
+      # AWS-created EFS automatic backup vault. Its default access policy
+      # explicitly denies backup:DeleteBackupVaultAccessPolicy, so this
+      # aws-nuke version gets AccessDenied (403) on every attempt.
+      AWSBackupVaultAccessPolicy:
+        - "aws/efs/automatic-backup-vault"
